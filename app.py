@@ -8,17 +8,21 @@ import sys
 from pathlib import Path
 from werkzeug.utils import secure_filename
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+app = Flask(__name__,
+            template_folder=os.path.join(BASE_DIR, 'templates'),
+            static_folder=os.path.join(BASE_DIR, 'static'))
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024  # 32MB
 
-UPLOAD_FOLDER   = "uploads"
-OUTPUT_DIR      = "static/images/output"
-TEMPLATE_PATH   = "static/images/template.jpg"
-FONT_DIR        = "fonts"
+UPLOAD_FOLDER   = os.path.join(BASE_DIR, "uploads")
+OUTPUT_DIR      = os.path.join(BASE_DIR, "static", "images", "output")
+TEMPLATE_PATH   = os.path.join(BASE_DIR, "static", "images", "template.jpg")
+FONT_DIR        = os.path.join(BASE_DIR, "fonts")
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(OUTPUT_DIR, exist_ok=True)
-os.makedirs("static/images", exist_ok=True)
+os.makedirs(os.path.join(BASE_DIR, "static", "images"), exist_ok=True)
 os.makedirs(FONT_DIR, exist_ok=True)
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -1110,9 +1114,11 @@ def generate_all():
             "translations": translations
         }, ensure_ascii=False)
 
+        generate_script = os.path.join(BASE_DIR, "generate_thum.py")
         result = subprocess.run(
-            [sys.executable, "generate_thum.py", "--payload-json", payload],
-            capture_output=True, text=True, encoding="utf-8", errors="replace"
+            [sys.executable, generate_script, "--payload-json", payload],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=BASE_DIR
         )
         stdout = result.stdout or ""
         stderr = result.stderr or ""

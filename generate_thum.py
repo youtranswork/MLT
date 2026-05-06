@@ -4,8 +4,10 @@ import json
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from pathlib import Path
 
-OUTPUT_DIR = "static/images/output"
-FONT_DIR   = "fonts"
+import os as _os
+_BASE = _os.path.dirname(_os.path.abspath(__file__))
+OUTPUT_DIR = _os.path.join(_BASE, "static", "images", "output")
+FONT_DIR   = _os.path.join(_BASE, "fonts")
 
 def get_font(font_name: str, size: int) -> ImageFont.FreeTypeFont:
     if not font_name:
