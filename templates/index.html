@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多言語サムネイル一括生成</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+:root {
+  --bg:       #080a0f;
+  --panel:    #0f1219;
+  --panel2:   #141820;
+  --border:   #1c2030;
+  --border2:  #252d40;
+  --accent:   #4f8fff;
+  --accent2:  #7c5cfc;
+  --green:    #3dffa0;
+  --amber:    #ffb060;
+  --red:      #ff5566;
+  --pink:     #ff6eb4;
+  --text:     #c8d4f0;
+  --muted:    #5a6a90;
+  --mono:     'JetBrains Mono', monospace;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:'Noto Sans JP',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:13px;
+  display:flex;
+  flex-direction:column;
+}
+
+/* ── Header ── */
+.hdr{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 20px;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+  flex-shrink:0;
+}
+.hdr h1{font-size:15px;font-weight:700;color:#fff;letter-spacing:-.3px}
+.badge{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;font-size:10px;font-weight:700;
+  padding:2px 8px;border-radius:99px;font-family:var(--mono);
+}
+.hdr-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* ── Steps ── */
+.steps{
+  display:flex;gap:0;flex-shrink:0;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+  padding:0 20px;
+}
+.step-btn{
+  padding:10px 18px;font-size:12px;font-weight:600;
+  border:none;background:transparent;color:var(--muted);
+  cursor:pointer;position:relative;transition:color .15s;
+  font-family:'Noto Sans JP',sans-serif;
+}
+.step-btn::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:transparent;transition:background .15s;
+}
+.step-btn.active{color:#fff}
+.step-btn.active::after{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.step-btn .snum{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;border-radius:50%;
+  background:var(--border2);color:var(--muted);
+  font-size:10px;font-weight:700;margin-right:6px;
+  font-family:var(--mono);transition:all .15s;
+}
+.step-btn.active .snum{background:var(--accent);color:#fff}
+.step-btn.done .snum{background:var(--green);color:#000}
+
+/* ── Main area ── */
+.main{flex:1;display:flex;overflow:hidden}
+
+/* ── Pages ── */
+.page{display:none;width:100%;height:100%;overflow:hidden}
+.page.active{display:flex}
+
+/* ===== PAGE 1: Upload & Region ===================================== */
+#page1{flex-direction:row;gap:0}
+
+.p1-left{
+  width:340px;flex-shrink:0;
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  background:var(--panel);
+}
+.p1-right{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+
+.sidebar-section{
+  padding:16px;
+  border-bottom:1px solid var(--border);
+}
+.sec-title{
+  font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.12em;color:var(--muted);margin-bottom:10px;
+  display:flex;align-items:center;gap:6px;
+}
+.sec-title::before{
+  content:'';display:inline-block;width:3px;height:12px;
+  border-radius:2px;background:var(--accent);
+}
+
+/* Upload zones */
+.upload-zone{
+  border:1.5px dashed var(--border2);border-radius:8px;
+  padding:16px;text-align:center;cursor:pointer;
+  transition:all .2s;background:rgba(255,255,255,.015);
+}
+.upload-zone:hover{border-color:var(--accent);background:rgba(79,143,255,.06)}
+.upload-zone input[type=file]{display:none}
+.upload-zone .icon{font-size:24px;margin-bottom:6px}
+.upload-zone p{font-size:11px;color:var(--muted);line-height:1.5}
+.upload-zone.has-file{border-color:var(--green);background:rgba(61,255,160,.04)}
+.upload-zone.has-file p{color:var(--green)}
+
+/* Region list */
+.region-list{display:flex;flex-direction:column;gap:6px}
+.region-item{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 10px;border-radius:6px;
+  background:var(--panel2);border:1px solid var(--border);
+  font-size:12px;
+}
+.region-dot{
+  width:10px;height:10px;border-radius:50%;flex-shrink:0;
+}
+.region-label{flex:1;font-family:var(--mono);font-size:11px}
+.region-del{
+  cursor:pointer;color:var(--muted);font-size:14px;line-height:1;
+  transition:color .15s;border:none;background:none;padding:0;
+}
+.region-del:hover{color:var(--red)}
+.region-preview-text{
+  font-size:10px;color:var(--muted);flex:1;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* Canvas area */
+.canvas-outer{
+  flex:1;overflow:auto;
+  display:flex;align-items:flex-start;justify-content:flex-start;
+  padding:20px;
+}
+.canvas-wrap{
+  position:relative;display:inline-block;
+  cursor:crosshair;user-select:none;
+  border:1px solid var(--border2);border-radius:6px;
+  overflow:hidden;
+}
+.canvas-wrap img{display:block;max-width:100%;pointer-events:none}
+.canvas-wrap svg{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;
+}
+.canvas-wrap.drawing{cursor:crosshair}
+
+/* Region rectangles */
+.region-rect{
+  position:absolute;border:2px solid;border-radius:3px;
+  pointer-events:none;
+}
+.region-rect .r-label{
+  position:absolute;top:-20px;left:0;
+  font-size:10px;font-family:var(--mono);font-weight:700;
+  padding:1px 5px;border-radius:3px;color:#000;white-space:nowrap;
+}
+
+.canvas-toolbar{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 20px;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);flex-shrink:0;
+}
+.mode-btn{
+  padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;
+  border:1px solid var(--border2);background:transparent;color:var(--muted);
+  cursor:pointer;transition:all .15s;font-family:'Noto Sans JP',sans-serif;
+}
+.mode-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.coord-info{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:auto}
+
+/* ===== PAGE 2: Review & Edit ======================================= */
+#page2{flex-direction:column}
+
+.p2-toolbar{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 16px;border-bottom:1px solid var(--border);
+  background:var(--panel);flex-shrink:0;
+}
+.p2-body{flex:1;display:flex;overflow:hidden}
+.p2-left{width:220px;flex-shrink:0;border-right:1px solid var(--border);overflow-y:auto;background:var(--panel)}
+.p2-center{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.p2-right{width:320px;flex-shrink:0;border-left:1px solid var(--border);overflow-y:auto;background:var(--panel)}
+
+/* Lang list */
+.lang-list-item{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 14px;cursor:pointer;transition:background .12s;
+  border-bottom:1px solid var(--border);font-size:12px;
+}
+.lang-list-item:hover{background:rgba(255,255,255,.03)}
+.lang-list-item.active{background:rgba(79,143,255,.12);color:#fff}
+.lang-flag{font-size:11px;font-family:var(--mono);color:var(--muted)}
+.lang-name{flex:1}
+.lang-status{width:8px;height:8px;border-radius:50%;background:var(--border2);flex-shrink:0}
+.lang-status.ok{background:var(--green)}
+
+/* Preview canvas p2 */
+.preview-canvas-wrap{
+  position:relative;display:inline-block;
+  border:1px solid var(--border2);border-radius:6px;overflow:hidden;
+}
+.preview-canvas-wrap img{display:block;max-width:100%}
+.preview-region-overlay{
+  position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;
+}
+.prev-region-box{
+  position:absolute;border:1.5px solid;border-radius:2px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;padding:2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+.preview-outer{
+  flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:20px;
+}
+
+/* Editor panel (right) */
+.editor-panel{padding:14px}
+.editor-panel h3{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
+.field-group{margin-bottom:12px}
+.field-group label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px}
+.field-row{display:flex;gap:6px;align-items:center}
+input[type=text],input[type=number],select,textarea{
+  background:#0c0f16;color:var(--text);border:1px solid var(--border2);
+  border-radius:6px;padding:6px 8px;font-size:12px;
+  font-family:'Noto Sans JP',sans-serif;width:100%;transition:border-color .15s;
+}
+input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{
+  outline:none;border-color:var(--accent);
+}
+textarea{resize:vertical;min-height:60px;line-height:1.5}
+input[type=color]{
+  background:#0c0f16;border:1px solid var(--border2);
+  border-radius:6px;width:40px;height:32px;padding:2px;cursor:pointer;flex-shrink:0;
+}
+input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.toggle-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.toggle-row label{font-size:12px;color:var(--text);cursor:pointer}
+
+/* ===== PAGE 3: Generate ============================================ */
+#page3{flex-direction:column;align-items:center;padding:30px 20px;overflow-y:auto}
+.gen-panel{width:100%;max-width:700px;display:flex;flex-direction:column;gap:16px}
+
+/* ── Common widgets ── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:8px 16px;border-radius:7px;border:none;cursor:pointer;
+  font-size:13px;font-weight:600;font-family:'Noto Sans JP',sans-serif;
+  transition:all .15s;
+}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.btn-primary:hover:not(:disabled){filter:brightness(1.1)}
+.btn-secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border2)}
+.btn-secondary:hover:not(:disabled){border-color:var(--accent);color:#fff}
+.btn-green{background:var(--green);color:#000}
+.btn-green:hover:not(:disabled){filter:brightness(1.1)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-sm{padding:4px 10px;font-size:11px;border-radius:5px}
+
+.panel{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;padding:14px;
+}
+.progress-wrap{background:var(--border);border-radius:99px;height:6px;overflow:hidden;margin:8px 0}
+#progressBar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width .3s;border-radius:99px}
+.result-grid{display:flex;flex-wrap:wrap;gap:4px;max-height:200px;overflow-y:auto}
+.result-tag{padding:2px 8px;border-radius:4px;font-size:11px;font-family:var(--mono)}
+.result-tag.ok{background:rgba(61,255,160,.12);color:var(--green)}
+.result-tag.fail{background:rgba(255,85,102,.12);color:var(--red)}
+#logArea{
+  background:#060810;border-radius:6px;padding:10px;
+  font-family:var(--mono);font-size:11px;line-height:1.8;
+  max-height:220px;overflow-y:auto;color:var(--green);white-space:pre-wrap;word-break:break-all;
+}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+
+/* ── Next-step highlight system ── */
+@keyframes pulse-next {
+  0%,100% { box-shadow: 0 0 0 0 rgba(79,143,255,0); border-color: var(--accent2); }
+  50%      { box-shadow: 0 0 0 6px rgba(79,143,255,0.25); border-color: var(--accent); }
+}
+@keyframes pulse-next-btn {
+  0%,100% { box-shadow: 0 0 0 0 rgba(61,255,160,0); filter: brightness(1); }
+  50%      { box-shadow: 0 0 0 8px rgba(61,255,160,0.2); filter: brightness(1.15); }
+}
+@keyframes tab-glow {
+  0%,100% { color: var(--accent); }
+  50%      { color: #fff; text-shadow: 0 0 10px rgba(79,143,255,0.8); }
+}
+@keyframes arrow-bounce {
+  0%,100% { transform: translateX(0); }
+  50%      { transform: translateX(4px); }
+}
+
+/* Next step tab highlight */
+.step-btn.next-step {
+  color: var(--accent) !important;
+  animation: tab-glow 1.8s ease-in-out infinite;
+}
+.step-btn.next-step .snum {
+  background: var(--accent) !important;
+  color: #fff !important;
+  box-shadow: 0 0 0 3px rgba(79,143,255,0.3);
+  animation: pulse-next 1.8s ease-in-out infinite;
+}
+.step-btn.next-step::after {
+  background: linear-gradient(90deg, var(--accent), var(--accent2)) !important;
+  opacity: 0.5;
+}
+
+/* Next action button highlight */
+.btn.next-action {
+  animation: pulse-next-btn 1.6s ease-in-out infinite;
+  position: relative;
+}
+.btn.next-action::before {
+  content: '▶';
+  position: absolute;
+  left: -20px;
+  font-size: 10px;
+  color: var(--green);
+  animation: arrow-bounce 0.8s ease-in-out infinite;
+}
+
+/* Guide banner */
+#guideBanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 20px;
+  background: linear-gradient(90deg, rgba(79,143,255,0.08), rgba(124,92,252,0.08));
+  border-bottom: 1px solid rgba(79,143,255,0.2);
+  font-size: 12px;
+  color: var(--text);
+  flex-shrink: 0;
+  transition: background 0.3s;
+}
+#guideBanner .guide-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+#guideBanner .guide-step {
+  font-size: 10px;
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--accent);
+  margin-right: 2px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+#guideBanner .guide-arrow {
+  color: var(--accent2);
+  margin: 0 4px;
+  font-size: 11px;
+}
+#guideBanner.guide-done {
+  background: linear-gradient(90deg, rgba(61,255,160,0.08), rgba(61,255,160,0.03));
+  border-bottom-color: rgba(61,255,160,0.2);
+}
+#guideBanner.guide-done .guide-step { color: var(--green); }
+
+/* Status chips */
+.chip{
+  padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;
+  font-family:var(--mono);
+}
+.chip-blue{background:rgba(79,143,255,.15);color:var(--accent)}
+.chip-green{background:rgba(61,255,160,.15);color:var(--green)}
+.chip-amber{background:rgba(255,176,96,.15);color:var(--amber)}
+
+/* Region colors */
+.rc0{color:#4f8fff;border-color:#4f8fff}.rc0bg{background:rgba(79,143,255,.15)}
+.rc1{color:#7c5cfc;border-color:#7c5cfc}.rc1bg{background:rgba(124,92,252,.15)}
+.rc2{color:#3dffa0;border-color:#3dffa0}.rc2bg{background:rgba(61,255,160,.15)}
+.rc3{color:#ffb060;border-color:#ffb060}.rc3bg{background:rgba(255,176,96,.15)}
+.rc4{color:#ff6eb4;border-color:#ff6eb4}.rc4bg{background:rgba(255,110,180,.15)}
+
+.r-dot{
+  width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0;
+}
+
+/* OCR result edit items */
+.ocr-edit-item{
+  margin-bottom:10px;padding:10px;
+  border-radius:7px;border:1px solid var(--border);
+  background:var(--panel2);
+}
+.ocr-edit-label{
+  font-size:10px;font-weight:700;font-family:var(--mono);
+  margin-bottom:5px;display:flex;align-items:center;gap:6px;
+}
+.ocr-edit-textarea{
+  width:100%;background:#0c0f16;color:var(--text);
+  border:1px solid var(--border2);border-radius:5px;
+  padding:6px 8px;font-size:12px;font-family:'Noto Sans JP',sans-serif;
+  resize:vertical;min-height:48px;line-height:1.5;
+  transition:border-color .15s;
+}
+.ocr-edit-textarea:focus{outline:none;border-color:var(--accent);}
+.gpt-badge{
+  font-size:9px;padding:1px 5px;border-radius:3px;
+  background:rgba(61,255,160,.15);color:var(--green);
+  font-family:var(--mono);
+}
+
+/* ===== PAGE 0: 設定 ============================================== */
+.settings-outer{
+  width:100%;height:100%;overflow-y:auto;
+  display:flex;justify-content:center;padding:32px 20px;
+}
+.settings-panel{
+  width:100%;max-width:760px;
+}
+.settings-section-block{
+  padding:16px;margin-bottom:20px;
+  background:var(--panel2);border:1px solid var(--border2);border-radius:10px;
+}
+.lang-check-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(170px,1fr));
+  gap:6px;
+}
+.lang-check-item{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 10px;border-radius:7px;
+  border:1px solid var(--border);background:var(--panel2);
+  cursor:pointer;transition:all .15s;user-select:none;
+}
+.lang-check-item:hover{border-color:var(--border2);background:var(--panel)}
+.lang-check-item.selected{
+  border-color:var(--accent);background:rgba(79,143,255,.1);
+}
+.lang-check-item input[type=checkbox]{
+  accent-color:var(--accent);width:14px;height:14px;flex-shrink:0;cursor:pointer;
+}
+.lang-check-code{
+  font-family:var(--mono);font-size:10px;color:var(--muted);
+  min-width:42px;flex-shrink:0;
+}
+.lang-check-name{font-size:12px;flex:1}
+
+/* ── OCR Engine Toggle ── */
+.ocr-toggle-wrap{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 14px;
+  background:var(--panel2);border:1px solid var(--border2);
+  border-radius:8px;
+}
+.ocr-toggle-label{
+  font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.1em;color:var(--muted);white-space:nowrap;
+}
+.ocr-seg{
+  display:flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden;flex-shrink:0;
+}
+.ocr-seg-btn{
+  padding:5px 11px;font-size:11px;font-weight:600;
+  border:none;background:transparent;color:var(--muted);
+  cursor:pointer;transition:all .15s;font-family:'Noto Sans JP',sans-serif;
+  white-space:nowrap;
+}
+.ocr-seg-btn.active-tess{background:var(--amber);color:#000}
+.ocr-seg-btn.active-gv{background:var(--accent);color:#fff}
+.ocr-engine-status{
+  font-size:10px;font-family:var(--mono);color:var(--muted);
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="hdr">
+  <h1>多言語サムネイル一括生成</h1>
+  <span class="badge">AI TRANSLATE</span>
+  <div class="hdr-right">
+    <span id="statusChip" class="chip chip-blue">Step 1: 画像をアップロード</span>
+  </div>
+</div>
+
+<!-- Step tabs -->
+<div class="steps">
+  <button class="step-btn" id="tab0" onclick="goPage(0)">
+    <span class="snum">⚙</span>設定
+  </button>
+  <button class="step-btn active" id="tab1" onclick="goPage(1)">
+    <span class="snum">1</span>画像 &amp; 範囲指定
+  </button>
+  <button class="step-btn" id="tab2" onclick="goPage(2)">
+    <span class="snum">2</span>翻訳 &amp; 編集
+  </button>
+  <button class="step-btn" id="tab3" onclick="goPage(3)">
+    <span class="snum">3</span>一括生成
+  </button>
+</div>
+
+<!-- Guide banner -->
+<div id="guideBanner">
+  <span class="guide-icon">💡</span>
+  <span class="guide-step" id="guideStep">STEP 1</span>
+  <span id="guideText">参照画像をアップロードしてください</span>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+<!-- ===== PAGE 0: 設定 =============================================== -->
+<div class="page" id="page0">
+  <div class="settings-outer">
+    <div class="settings-panel">
+
+      <div class="sec-title" style="margin-bottom:16px">翻訳言語の選択</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.7">
+        翻訳する言語を選択してください（最大40言語）。<br>
+        デフォルトは <strong style="color:var(--text)">5言語</strong> が選択されています。
+      </p>
+
+      <!-- OCR設定 -->
+      <div class="settings-section-block">
+        <div class="sec-title" style="margin-bottom:12px">OCR 設定</div>
+
+        <!-- OCRエンジン -->
+        <div class="ocr-toggle-wrap" style="margin-bottom:10px">
+          <span class="ocr-toggle-label">エンジン</span>
+          <div class="ocr-seg">
+            <button class="ocr-seg-btn active-tess" id="ocrBtnTess" onclick="setOcrEngine('tesseract')">
+              🔤 Tesseract
+            </button>
+            <button class="ocr-seg-btn" id="ocrBtnGv" onclick="setOcrEngine('google')">
+              ☁️ Google Vision
+            </button>
+            <button class="ocr-seg-btn" id="ocrBtnEasy" onclick="setOcrEngine('easyocr')">
+              🤖 EasyOCR
+            </button>
+          </div>
+          <span class="ocr-engine-status" id="ocrEngineStatus">ローカル</span>
+        </div>
+
+        <!-- OCR読み取り言語 -->
+        <div class="ocr-toggle-wrap">
+          <span class="ocr-toggle-label">読み取り言語</span>
+          <div class="ocr-seg">
+            <button class="ocr-seg-btn active-tess" id="ocrLangEn" onclick="setOcrLang('eng')">
+              🇺🇸 英語
+            </button>
+            <button class="ocr-seg-btn" id="ocrLangJa" onclick="setOcrLang('jpn')">
+              🇯🇵 日本語
+            </button>
+            <button class="ocr-seg-btn" id="ocrLangBoth" onclick="setOcrLang('jpn+eng')">
+              両方
+            </button>
+          </div>
+          <span class="ocr-engine-status" id="ocrLangStatus">English</span>
+        </div>
+        <p style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6">
+          ※ Google Vision は言語設定に関わらず自動検出します<br>
+          ※ EasyOCR は読み取り言語を自動で選択します（初回起動時にモデルをダウンロード）
+        </p>
+      </div>
+
+      <!-- GPT補正設定 -->
+      <div class="settings-section-block">
+        <div class="sec-title" style="margin-bottom:12px">GPT テキスト補正（OCR後）</div>
+
+        <div class="ocr-toggle-wrap" style="margin-bottom:10px">
+          <span class="ocr-toggle-label">補正</span>
+          <div class="ocr-seg">
+            <button class="ocr-seg-btn active-tess" id="gptCorrOnBtn" onclick="setGptCorrection(true)">
+              ✅ ON
+            </button>
+            <button class="ocr-seg-btn" id="gptCorrOffBtn" onclick="setGptCorrection(false)">
+              ⬜ OFF
+            </button>
+          </div>
+          <span class="ocr-engine-status" id="gptCorrStatus" style="color:var(--green)">有効</span>
+        </div>
+
+        <div id="gptApiKeyWrap">
+          <div class="field-group" style="margin-bottom:6px">
+            <label style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:block;margin-bottom:4px">
+              OpenAI API Key
+            </label>
+            <div style="display:flex;gap:6px">
+              <input type="password" id="gptApiKeyInput" placeholder="sk-..." autocomplete="off"
+                style="flex:1;background:#0c0f16;color:var(--text);border:1px solid var(--border2);border-radius:6px;padding:6px 10px;font-size:12px;font-family:var(--mono)">
+              <button class="btn btn-sm btn-secondary" onclick="saveGptApiKey()">保存</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px">
+            <span style="font-size:10px;color:var(--muted)">モデル</span>
+            <div class="ocr-seg">
+              <button class="ocr-seg-btn active-tess" id="gptModelMini" onclick="setGptModel('gpt-4o-mini')">gpt-4o-mini</button>
+              <button class="ocr-seg-btn" id="gptModelFull" onclick="setGptModel('gpt-4o')">gpt-4o</button>
+            </div>
+            <span class="ocr-engine-status" id="gptModelStatus" style="color:var(--muted)">gpt-4o-mini</span>
+          </div>
+          <p style="font-size:10px;color:var(--muted);line-height:1.6">
+            OCR後、GPTがテキストの誤認識・文字化け・スペース崩れを自動修正します。<br>
+            APIキーは <strong style="color:var(--text)">OPENAI_API_KEY</strong> 環境変数でも設定できます。
+          </p>
+        </div>
+      </div>
+
+      <!-- 翻訳エンジン切り替え -->
+      <div class="ocr-toggle-wrap" style="margin-bottom:20px">
+        <span class="ocr-toggle-label">翻訳エンジン</span>
+        <div class="ocr-seg">
+          <button class="ocr-seg-btn active-tess" id="trBtnFree" onclick="setTranslateEngine('googletrans')">
+            🆓 googletrans
+          </button>
+          <button class="ocr-seg-btn" id="trBtnApi" onclick="setTranslateEngine('google_api')">
+            ☁️ Google API
+          </button>
+        </div>
+        <span class="ocr-engine-status" id="trEngineStatus">無料・APIキー不要</span>
+      </div>
+      <div id="trApiKeyNote" style="display:none;margin-bottom:16px;padding:10px 12px;border-radius:7px;background:rgba(79,143,255,.08);border:1px solid rgba(79,143,255,.2);font-size:11px;color:var(--muted);line-height:1.7">
+        ☁️ <strong style="color:var(--text)">Google Cloud Translation API</strong> を使用するには<br>
+        環境変数 <code style="color:var(--accent);font-family:var(--mono)">GOOGLE_TRANSLATE_API_KEY</code> の設定が必要です。
+      </div>
+
+      <!-- 操作ボタン -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <button class="btn btn-sm btn-secondary" onclick="selectAllLangs()">すべて選択</button>
+        <button class="btn btn-sm btn-secondary" onclick="deselectAllLangs()">すべて解除</button>
+        <button class="btn btn-sm btn-secondary" onclick="resetDefaultLangs()">デフォルトに戻す</button>
+        <span id="selectedLangCount" class="chip chip-blue" style="margin-left:auto;align-self:center">5 / 40 選択中</span>
+      </div>
+
+      <!-- 言語グリッド -->
+      <div class="lang-check-grid" id="langCheckGrid">
+        <!-- JS で生成 -->
+      </div>
+
+      <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
+        <button class="btn btn-primary" onclick="goPage(1)" style="width:100%">
+          ✅ 設定を保存して Step 1 へ →
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div><!-- /page0 -->
+
+<!-- ===== PAGE 1 ===================================================== -->
+<div class="page active" id="page1">
+  <!-- Left sidebar -->
+  <div class="p1-left">
+
+    <div class="sidebar-section">
+      <div class="sec-title">参照画像（翻訳元）</div>
+      <label class="upload-zone" id="refZone">
+        <input type="file" id="refInput" accept="image/*">
+        <div class="icon">🖼️</div>
+        <p>クリックして参照画像を選択<br><small>テキストが含まれる画像</small></p>
+      </label>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sec-title">ベース画像（出力用）</div>
+      <label class="upload-zone" id="tplZone">
+        <input type="file" id="tplInput" accept="image/*">
+        <div class="icon">📄</div>
+        <p>クリックしてベース画像を選択<br><small>テキストなし・白紙など</small></p>
+      </label>
+      <p style="font-size:10px;color:var(--muted);margin-top:8px">
+        ※ 省略時は参照画像をそのまま使用
+      </p>
+    </div>
+
+    <div class="sidebar-section" id="regionSection" style="flex-shrink:0;max-height:220px;overflow-y:auto">
+      <div class="sec-title" style="justify-content:space-between">
+        <span>翻訳エリア <span id="regionCount" class="chip chip-blue">0/5</span></span>
+      </div>
+      <div class="region-list" id="regionList">
+        <p style="font-size:11px;color:var(--muted)">画像上で長方形を描画してエリアを追加</p>
+      </div>
+    </div>
+
+    <!-- OCR結果確認パネル（読み取り後に表示） -->
+    <div id="ocrResultPanel" style="display:none;flex:1;overflow-y:auto;border-top:1px solid var(--border);min-height:0">
+      <div style="padding:10px 14px 6px">
+        <div class="sec-title" style="margin-bottom:8px">
+          📝 読み取り結果の確認・修正
+        </div>
+        <p style="font-size:10px;color:var(--muted);line-height:1.6;margin-bottom:10px">
+          テキストを確認・修正してから翻訳してください
+        </p>
+        <div id="ocrEditList"></div>
+      </div>
+    </div>
+
+    <div style="padding:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px">
+      <button class="btn btn-primary" id="ocrBtn" disabled>
+        📖 読み取り
+      </button>
+      <button class="btn btn-green" id="translateBtn" disabled style="display:none">
+        🌐 翻訳開始
+      </button>
+      <p id="actionHint" style="font-size:10px;color:var(--muted);text-align:center;line-height:1.5">
+        エリアを指定して読み取りを実行
+      </p>
+    </div>
+  </div>
+
+  <!-- Right canvas area -->
+  <div class="p1-right">
+    <div class="canvas-toolbar">
+      <button class="mode-btn active" id="modeDrawBtn" onclick="setMode('draw')">✏️ 描画</button>
+      <button class="mode-btn" id="modeMoveBtn" onclick="setMode('view')">👋 移動</button>
+      <span style="font-size:11px;color:var(--muted)">長方形を描いて翻訳エリアを指定（最大5か所）</span>
+      <span class="coord-info" id="coordInfo">x: - , y: -</span>
+    </div>
+    <div class="canvas-outer" id="canvasOuter">
+      <div id="noImageMsg" style="color:var(--muted);font-size:13px;margin:auto;padding:40px">
+        ← 参照画像をアップロードしてください
+      </div>
+      <div class="canvas-wrap" id="canvasWrap" style="display:none">
+        <img id="canvasImg" src="" alt="">
+        <div id="regionOverlay" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none"></div>
+        <canvas id="drawCanvas" style="position:absolute;top:0;left:0;pointer-events:all;opacity:1"></canvas>
+      </div>
+    </div>
+  </div>
+</div><!-- /page1 -->
+
+<!-- ===== PAGE 2 ===================================================== -->
+<div class="page" id="page2">
+  <div class="p2-toolbar">
+    <span style="font-size:12px;color:var(--muted)">言語を選択して翻訳テキスト・スタイルを確認・編集</span>
+    <button class="btn btn-sm btn-secondary" onclick="applyAllDefaults()">全言語にデフォルト適用</button>
+    <button class="btn btn-sm btn-primary" onclick="goPage(3)" style="margin-left:auto">次へ: 生成 →</button>
+  </div>
+  <div class="p2-body">
+
+    <!-- Language list -->
+    <div class="p2-left" id="langListPanel">
+      <!-- injected -->
+    </div>
+
+    <!-- Preview center -->
+    <div class="p2-center">
+      <div class="preview-outer" id="previewOuter">
+        <div id="noPreviewMsg" style="color:var(--muted);padding:40px">言語を選択してください</div>
+        <div class="preview-canvas-wrap" id="previewWrap" style="display:none">
+          <img id="previewImg" src="" alt="" style="max-height:calc(100vh - 200px)">
+          <div class="preview-region-overlay" id="previewOverlay"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Editor right -->
+    <div class="p2-right">
+      <div class="editor-panel" id="editorPanel">
+        <p style="color:var(--muted);font-size:12px">← 言語を選択してください</p>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /page2 -->
+
+<!-- ===== PAGE 3 ===================================================== -->
+<div class="page" id="page3">
+  <div class="gen-panel">
+
+    <div class="panel">
+      <div class="sec-title">生成設定</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <div>
+          <div class="field-group">
+            <label>出力ベース画像</label>
+            <div style="font-size:12px;color:var(--muted)" id="tplPathDisplay">（未設定 = 参照画像を使用）</div>
+          </div>
+        </div>
+        <div style="margin-left:auto">
+          <span id="langReadyCount" class="chip chip-green">0 言語 準備完了</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-green" id="generateBtn" style="width:100%;padding:14px;font-size:15px" disabled>
+      ⚡ 全言語のサムネイルを一括生成
+    </button>
+
+    <div class="panel">
+      <div class="sec-title">進捗</div>
+      <div class="progress-wrap"><div id="progressBar"></div></div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);text-align:right;margin-top:4px" id="progressLabel">0 / 0</div>
+      <div class="result-grid" id="resultGrid" style="margin-top:10px"></div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">ログ</div>
+      <div id="logArea">待機中...</div>
+    </div>
+
+    <div class="panel" id="downloadPanel" style="display:none">
+      <div class="sec-title">ダウンロード</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <button class="btn btn-green" id="downloadZipBtn" onclick="downloadAllZip()">
+          ⬇️ 全画像をZIPでダウンロード
+        </button>
+        <button class="btn btn-secondary btn-sm" id="downloadSuccessOnlyBtn" onclick="downloadSuccessZip()">
+          ✅ 成功分のみ
+        </button>
+        <span id="downloadFileCount" style="font-size:11px;color:var(--muted);margin-left:auto;font-family:var(--mono)"></span>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /page3 -->
+
+</div><!-- /main -->
+
+<script>
+// ============================================================
+// State
+// ============================================================
+const REGION_COLORS = ['#4f8fff','#7c5cfc','#3dffa0','#ffb060','#ff6eb4'];
+const MAX_REGIONS   = 5;
+// 全40言語（選択可能）
+const ALL_LANGUAGES = [
+  "ar","be","bg","bn","bs","ca","cs","da","de","el",
+  "en","es","et","fa","fi","fr","he","hi","hr","hu","id",
+  "it","ja","km","ko","mn","ms","my","nl","pl","pt",
+  "ro","ru","sk","sv","th","tr","uk","vi","zh-CN","zh-HK"
+];
+// デフォルト5言語
+const DEFAULT_LANGUAGES = ["ja","en","bn","zh-CN","ar"];
+const LANG_LABELS = {
+  ar:"Arabic",be:"Belarusian",bg:"Bulgarian",bn:"Bengali",bs:"Bosnian",
+  ca:"Catalan",cs:"Czech",da:"Danish",de:"German",el:"Greek",
+  en:"English",es:"Spanish",et:"Estonian",fa:"Persian",fi:"Finnish",fr:"French",
+  he:"Hebrew",hi:"Hindi",hr:"Croatian",hu:"Hungarian",id:"Indonesian",
+  it:"Italian",ja:"Japanese",km:"Khmer",ko:"Korean",mn:"Mongolian",
+  ms:"Malay",my:"Burmese",nl:"Dutch",pl:"Polish",pt:"Portuguese",
+  ro:"Romanian",ru:"Russian",sk:"Slovak",sv:"Swedish",th:"Thai",
+  tr:"Turkish",uk:"Ukrainian",vi:"Vietnamese","zh-CN":"中文(簡)",
+  "zh-HK":"中文(繁)"
+};
+const LANG_DEFAULT_FONTS = {
+  ar:"NotoSansArabic-VariableFont_wdth,wght.ttf",
+  be:"ariblk.ttf",bg:"ariblk.ttf",
+  bn:"NotoSansBengali-VariableFont_wdth,wght.ttf",
+  bs:"ariblk.ttf",ca:"ariblk.ttf",cs:"ariblk.ttf",da:"ariblk.ttf",de:"ariblk.ttf",el:"ariblk.ttf",
+  en:"ariblk.ttf",
+  es:"ariblk.ttf",et:"ariblk.ttf",fa:"arial.ttf",fi:"ariblk.ttf",fr:"ariblk.ttf",
+  he:"arial.ttf",hi:"nirmala.ttc",hr:"ariblk.ttf",hu:"ariblk.ttf",id:"ariblk.ttf",it:"ariblk.ttf",
+  ja:"arial.ttf",km:"Khmer-Regular.ttf",ko:"malgunbd.ttf",mn:"arial.ttf",ms:"ariblk.ttf",
+  my:"NotoSansMyanmar-SemiBold.ttf",nl:"ariblk.ttf",pl:"ariblk.ttf",pt:"ariblk.ttf",
+  ro:"ariblk.ttf",ru:"ariblk.ttf",sk:"ariblk.ttf",sv:"ariblk.ttf",
+  th:"LeelaUIb.ttf",tr:"ariblk.ttf",uk:"ariblk.ttf",
+  vi:"Montserrat-SemiBold.ttf","zh-CN":"msyh.ttc","zh-HK":"msyh.ttc"
+};
+
+let state = {
+  refImageDataUrl: null,
+  refImagePath: null,
+  tplImageDataUrl: null,
+  tplImagePath: null,
+
+  // regions drawn by user (in display-pixel coords)
+  regions: [],         // [{id,x,y,w,h}] in natural image pixels
+
+  // OCR result per region: [{id,text,fontSize,color,outline,outlineColor,shadow,shadowColor,glow,glowColor,bold}]
+  ocrRegions: [],
+
+  // translations: { lang: [{...region, text, font, fontSize, color, ...}] }
+  translations: {},
+
+  // 設定: 選択中の翻訳言語（デフォルト5言語）
+  selectedLanguages: [...DEFAULT_LANGUAGES],
+
+  // 設定: 翻訳エンジン
+  translateEngine: 'googletrans',  // 'googletrans' | 'google_api'
+
+  activeLang: null,
+  availableFonts: [],
+  mode: 'draw',    // 'draw' | 'view'
+  ocrEngine: 'tesseract',  // 'tesseract' | 'google'
+  ocrLang:   'eng',        // 'eng' | 'jpn' | 'jpn+eng'
+  gptCorrection: true,     // OCR後GPT補正 ON/OFF
+  gptModel: 'gpt-4o-mini', // 使用するGPTモデル
+  generatedFiles: [],      // 生成成功したファイル名リスト
+};
+
+// Display scale: canvasImg natural size vs rendered size
+let imgNatW = 1, imgNatH = 1, imgDispW = 1, imgDispH = 1;
+function scaleX(px){ return Math.round(px * imgNatW / imgDispW); }
+function scaleY(px){ return Math.round(px * imgNatH / imgDispH); }
+function unscaleX(px){ return px * imgDispW / imgNatW; }
+function unscaleY(px){ return px * imgDispH / imgNatH; }
+
+// ============================================================
+// PAGE 0: 設定（言語選択）
+// ============================================================
+function renderLangCheckGrid() {
+  const grid = document.getElementById('langCheckGrid');
+  grid.innerHTML = '';
+  ALL_LANGUAGES.forEach(lang => {
+    const selected = state.selectedLanguages.includes(lang);
+    const item = document.createElement('label');
+    item.className = 'lang-check-item' + (selected ? ' selected' : '');
+    item.innerHTML = `
+      <input type="checkbox" ${selected ? 'checked' : ''}
+        onchange="toggleLang('${lang}', this.checked)">
+      <span class="lang-check-code">${lang}</span>
+      <span class="lang-check-name">${LANG_LABELS[lang] || lang}</span>
+    `;
+    grid.appendChild(item);
+  });
+  updateSelectedCount();
+}
+
+function toggleLang(lang, checked) {
+  if (checked) {
+    if (!state.selectedLanguages.includes(lang))
+      state.selectedLanguages.push(lang);
+  } else {
+    state.selectedLanguages = state.selectedLanguages.filter(l => l !== lang);
+  }
+  // チェックアイテムの selected クラスを更新
+  document.querySelectorAll('.lang-check-item').forEach(item => {
+    const code = item.querySelector('.lang-check-code').textContent.trim();
+    item.classList.toggle('selected', state.selectedLanguages.includes(code));
+  });
+  updateSelectedCount();
+}
+
+function updateSelectedCount() {
+  const el = document.getElementById('selectedLangCount');
+  const n  = state.selectedLanguages.length;
+  el.textContent = `${n} / ${ALL_LANGUAGES.length} 選択中`;
+  el.className = 'chip ' + (n === 0 ? 'chip-amber' : 'chip-blue');
+}
+
+function selectAllLangs() {
+  state.selectedLanguages = [...ALL_LANGUAGES];
+  renderLangCheckGrid();
+}
+
+function deselectAllLangs() {
+  state.selectedLanguages = [];
+  renderLangCheckGrid();
+}
+
+function resetDefaultLangs() {
+  state.selectedLanguages = [...DEFAULT_LANGUAGES];
+  renderLangCheckGrid();
+}
+
+// ============================================================
+// 翻訳エンジントグル
+// ============================================================
+function setTranslateEngine(engine) {
+  state.translateEngine = engine;
+  const freeBtn  = document.getElementById('trBtnFree');
+  const apiBtn   = document.getElementById('trBtnApi');
+  const status   = document.getElementById('trEngineStatus');
+  const apiNote  = document.getElementById('trApiKeyNote');
+
+  if (engine === 'googletrans') {
+    freeBtn.className = 'ocr-seg-btn active-tess';
+    apiBtn.className  = 'ocr-seg-btn';
+    status.textContent = '無料・APIキー不要';
+    status.style.color = 'var(--amber)';
+    apiNote.style.display = 'none';
+  } else {
+    freeBtn.className = 'ocr-seg-btn';
+    apiBtn.className  = 'ocr-seg-btn active-gv';
+    status.textContent = 'Cloud API';
+    status.style.color = 'var(--accent)';
+    apiNote.style.display = 'block';
+  }
+
+  // サーバー側にも即時反映
+  fetch('/translate-engine', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({engine})
+  }).catch(() => {});
+}
+
+// 初期化: サーバーの現在設定を取得して表示に反映
+(async () => {
+  try {
+    const r = await fetch('/translate-engine');
+    const d = await r.json();
+    if (d.engine) setTranslateEngine(d.engine);
+  } catch(e) {}
+})();
+
+// ============================================================
+// OCR Engine toggle
+// ============================================================
+function setOcrEngine(engine) {
+  state.ocrEngine = engine;
+  const tessBtn = document.getElementById('ocrBtnTess');
+  const gvBtn   = document.getElementById('ocrBtnGv');
+  const easyBtn = document.getElementById('ocrBtnEasy');
+  const status  = document.getElementById('ocrEngineStatus');
+
+  tessBtn.className = 'ocr-seg-btn' + (engine === 'tesseract' ? ' active-tess' : '');
+  gvBtn.className   = 'ocr-seg-btn' + (engine === 'google'    ? ' active-gv'   : '');
+  easyBtn.className = 'ocr-seg-btn' + (engine === 'easyocr'   ? ' active-tess' : '');
+
+  if (engine === 'tesseract') {
+    status.textContent = 'ローカル';
+    status.style.color = 'var(--amber)';
+  } else if (engine === 'easyocr') {
+    status.textContent = 'ローカル (Python)';
+    status.style.color = 'var(--green)';
+  } else {
+    status.textContent = 'Cloud API';
+    status.style.color = 'var(--accent)';
+  }
+
+  // サーバー側にも通知（即時反映）
+  fetch('/ocr-engine', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({engine})
+  }).catch(() => {});
+}
+
+// ============================================================
+// OCR Language toggle
+// ============================================================
+function setOcrLang(lang) {
+  state.ocrLang = lang;
+  const enBtn   = document.getElementById('ocrLangEn');
+  const jaBtn   = document.getElementById('ocrLangJa');
+  const bothBtn = document.getElementById('ocrLangBoth');
+  const status  = document.getElementById('ocrLangStatus');
+
+  enBtn.className   = 'ocr-seg-btn' + (lang === 'eng'     ? ' active-tess' : '');
+  jaBtn.className   = 'ocr-seg-btn' + (lang === 'jpn'     ? ' active-tess' : '');
+  bothBtn.className = 'ocr-seg-btn' + (lang === 'jpn+eng' ? ' active-tess' : '');
+
+  const labels = { 'eng': 'English', 'jpn': '日本語', 'jpn+eng': '英語 + 日本語' };
+  status.textContent = labels[lang] || lang;
+  status.style.color = 'var(--green)';
+}
+
+// ============================================================
+// GPT Correction settings
+// ============================================================
+function setGptCorrection(enabled) {
+  state.gptCorrection = enabled;
+  document.getElementById('gptCorrOnBtn').className  = 'ocr-seg-btn' + (enabled  ? ' active-tess' : '');
+  document.getElementById('gptCorrOffBtn').className = 'ocr-seg-btn' + (!enabled ? ' active-tess' : '');
+  const status = document.getElementById('gptCorrStatus');
+  status.textContent = enabled ? '有効' : '無効';
+  status.style.color = enabled ? 'var(--green)' : 'var(--muted)';
+  document.getElementById('gptApiKeyWrap').style.opacity = enabled ? '1' : '0.4';
+  document.getElementById('gptApiKeyWrap').style.pointerEvents = enabled ? '' : 'none';
+
+  fetch('/gpt-correction', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({enabled})
+  }).catch(() => {});
+}
+
+function setGptModel(model) {
+  state.gptModel = model;
+  document.getElementById('gptModelMini').className = 'ocr-seg-btn' + (model === 'gpt-4o-mini' ? ' active-tess' : '');
+  document.getElementById('gptModelFull').className = 'ocr-seg-btn' + (model === 'gpt-4o'      ? ' active-tess' : '');
+  document.getElementById('gptModelStatus').textContent = model;
+
+  fetch('/gpt-model', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({model})
+  }).catch(() => {});
+}
+
+function saveGptApiKey() {
+  const key = document.getElementById('gptApiKeyInput').value.trim();
+  if (!key) { alert('APIキーを入力してください'); return; }
+  fetch('/gpt-apikey', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({apikey: key})
+  }).then(r => r.json()).then(d => {
+    if (d.status === 'success') {
+      const input = document.getElementById('gptApiKeyInput');
+      input.value = '';
+      input.placeholder = '✅ 保存済み';
+      input.style.borderColor = 'var(--green)';
+      setTimeout(() => {
+        input.placeholder = 'sk-...';
+        input.style.borderColor = '';
+      }, 3000);
+    } else {
+      alert('保存失敗: ' + d.message);
+    }
+  }).catch(() => alert('サーバーへの接続に失敗しました'));
+}
+
+// 初期化: GPT補正設定をサーバーから取得
+(async () => {
+  try {
+    const r = await fetch('/gpt-correction');
+    const d = await r.json();
+    if (typeof d.enabled === 'boolean') setGptCorrection(d.enabled);
+    if (d.model) setGptModel(d.model);
+    if (d.has_key) {
+      document.getElementById('gptApiKeyInput').placeholder = '✅ APIキー設定済み（環境変数）';
+    }
+  } catch(e) {}
+})();
+
+
+function goPage(n) {
+  // pages: page0=設定(n=0), page1(n=1), page2(n=2), page3(n=3)
+  document.querySelectorAll('.page').forEach((p,i) => p.classList.toggle('active', i===n));
+  // tabs: tab0, tab1, tab2, tab3
+  ['tab0','tab1','tab2','tab3'].forEach((id,i) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('active', i===n);
+  });
+  if (n === 0) renderLangCheckGrid();
+  if (n === 2) renderLangList();
+  if (n === 3) renderGenPage();
+  updateNextStep();
+}
+
+// ── Next-step highlight system ────────────────────────────────────────────────
+// Determines what the user should do next and highlights it visually.
+function updateNextStep() {
+  const tabIds = ['tab0','tab1','tab2','tab3'];
+
+  // Clear all next-step classes from tabs
+  tabIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('next-step');
+  });
+
+  // Clear next-action class from all buttons
+  document.querySelectorAll('.btn.next-action').forEach(b => b.classList.remove('next-action'));
+
+  const banner     = document.getElementById('guideBanner');
+  const guideStep  = document.getElementById('guideStep');
+  const guideText  = document.getElementById('guideText');
+
+  // Determine current state
+  const hasRef      = !!state.refImagePath;
+  const hasRegions  = state.regions.length > 0;
+  const hasOcr      = state.ocrRegions.length > 0;
+  const hasTrans    = Object.keys(state.translations).length > 0;
+  const currentPage = [...document.querySelectorAll('.page')].findIndex(p => p.classList.contains('active'));
+
+  banner.classList.remove('guide-done');
+
+  if (!hasRef) {
+    // Step 1 — upload image
+    guideStep.textContent = 'STEP 1';
+    guideText.textContent = '参照画像をアップロードしてください（左サイドバー ← ）';
+    setNextTabHighlight('tab1');
+
+  } else if (!hasRegions) {
+    guideStep.textContent = 'STEP 1';
+    guideText.textContent = '画像上でドラッグして翻訳エリアを描画してください';
+    setNextTabHighlight('tab1');
+
+  } else if (!hasOcr) {
+    guideStep.textContent = 'STEP 1';
+    guideText.textContent = 'エリアが指定されました → 「📖 読み取り」ボタンを押してください';
+    setNextTabHighlight('tab1');
+    highlightNextBtn('ocrBtn');
+
+  } else if (!hasTrans) {
+    guideStep.textContent = 'STEP 1';
+    guideText.textContent = 'OCR完了！テキストを確認して → 「🌐 翻訳開始」ボタンを押してください';
+    setNextTabHighlight('tab1');
+    highlightNextBtn('translateBtn');
+
+  } else if (currentPage < 2) {
+    guideStep.textContent = 'STEP 2';
+    guideText.textContent = '翻訳完了！各言語のテキスト・スタイルを確認・編集してください';
+    setNextTabHighlight('tab2');
+
+  } else if (currentPage === 2) {
+    guideStep.textContent = 'STEP 3';
+    guideText.textContent = '確認が終わったら「次へ: 生成 →」ボタンで一括生成へ進んでください';
+    setNextTabHighlight('tab3');
+
+  } else if (currentPage === 3) {
+    const readyCount = state.selectedLanguages.filter(l => state.translations[l]?.length > 0).length;
+    if (readyCount > 0 && state.tplImagePath) {
+      guideStep.textContent = 'STEP 3';
+      guideText.textContent = `${readyCount}言語 準備完了 → 「⚡ 全言語のサムネイルを一括生成」ボタンを押してください`;
+      highlightNextBtn('generateBtn');
+    } else {
+      guideStep.textContent = 'STEP 3';
+      guideText.textContent = '翻訳データがありません。Step 1 から始めてください';
+    }
+  } else {
+    // Done
+    banner.classList.add('guide-done');
+    guideStep.textContent = '完了';
+    guideText.textContent = '全言語のサムネイルが生成されました 🎉';
+  }
+}
+
+function setNextTabHighlight(tabId) {
+  // Only highlight if tab is not already active and not done
+  const el = document.getElementById(tabId);
+  if (el && !el.classList.contains('active')) {
+    el.classList.add('next-step');
+  }
+}
+
+function highlightNextBtn(btnId) {
+  const btn = document.getElementById(btnId);
+  if (btn && !btn.disabled) {
+    btn.classList.add('next-action');
+  }
+}
+
+// ============================================================
+// File uploads
+// ============================================================
+document.getElementById('refInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  const zone = document.getElementById('refZone');
+  zone.querySelector('p').textContent = '送信中...';
+  try {
+    const r = await fetch('/upload-reference', {method:'POST', body:fd});
+    const d = await r.json();
+    if (d.status === 'success') {
+      state.refImageDataUrl = d.dataUrl;
+      state.refImagePath    = d.path;
+      zone.classList.add('has-file');
+      zone.querySelector('p').textContent = f.name;
+      showCanvasImage(d.dataUrl);
+      // If no separate template, use reference as template too
+      if (!state.tplImagePath) {
+        state.tplImageDataUrl = d.dataUrl;
+        state.tplImagePath    = d.path;
+      }
+      updateOcrBtn();
+      updateNextStep();
+    } else {
+      alert(d.message);
+      zone.querySelector('p').textContent = '再試行してください';
+    }
+  } catch(ex) { alert(ex); }
+});
+
+document.getElementById('tplInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  const zone = document.getElementById('tplZone');
+  zone.querySelector('p').textContent = '送信中...';
+  try {
+    const r = await fetch('/upload-template', {method:'POST', body:fd});
+    const d = await r.json();
+    if (d.status === 'success') {
+      state.tplImageDataUrl = d.dataUrl;
+      state.tplImagePath    = 'static/images/template' + f.name.slice(f.name.lastIndexOf('.'));
+      zone.classList.add('has-file');
+      zone.querySelector('p').textContent = f.name;
+      document.getElementById('tplPathDisplay').textContent = f.name;
+    } else {
+      alert(d.message);
+    }
+  } catch(ex) { alert(ex); }
+});
+
+// ============================================================
+// Canvas drawing
+// ============================================================
+let drawCanvas, ctx, drawing=false, startX=0, startY=0;
+
+function showCanvasImage(dataUrl) {
+  const wrap = document.getElementById('canvasWrap');
+  const img  = document.getElementById('canvasImg');
+  document.getElementById('noImageMsg').style.display = 'none';
+  wrap.style.display = 'inline-block';
+  img.onload = () => {
+    imgNatW = img.naturalWidth;
+    imgNatH = img.naturalHeight;
+    imgDispW = img.offsetWidth;
+    imgDispH = img.offsetHeight;
+    // init draw canvas
+    drawCanvas = document.getElementById('drawCanvas');
+    drawCanvas.width  = img.offsetWidth;
+    drawCanvas.height = img.offsetHeight;
+    drawCanvas.style.width  = img.offsetWidth + 'px';
+    drawCanvas.style.height = img.offsetHeight + 'px';
+    ctx = drawCanvas.getContext('2d');
+    bindDrawEvents();
+    renderRegionRects();
+  };
+  img.src = dataUrl;
+  if (img.complete && img.naturalWidth > 0) img.onload();
+}
+
+function setMode(m) {
+  state.mode = m;
+  document.getElementById('modeDrawBtn').classList.toggle('active', m==='draw');
+  document.getElementById('modeMoveBtn').classList.toggle('active', m==='view');
+  if (drawCanvas) drawCanvas.style.cursor = m==='draw' ? 'crosshair' : 'default';
+}
+
+function bindDrawEvents() {
+  drawCanvas.removeEventListener('mousedown', onMouseDown);
+  drawCanvas.removeEventListener('mousemove', onMouseMove);
+  drawCanvas.removeEventListener('mouseup',   onMouseUp);
+  drawCanvas.addEventListener('mousedown', onMouseDown);
+  drawCanvas.addEventListener('mousemove', onMouseMove);
+  drawCanvas.addEventListener('mouseup',   onMouseUp);
+}
+
+function getRelXY(e) {
+  const r = drawCanvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+function onMouseDown(e) {
+  if (state.mode !== 'draw') return;
+  if (state.regions.length >= MAX_REGIONS) { alert(`最大 ${MAX_REGIONS} エリアまでです`); return; }
+  const p = getRelXY(e);
+  drawing = true; startX = p.x; startY = p.y;
+}
+
+function onMouseMove(e) {
+  const p = getRelXY(e);
+  document.getElementById('coordInfo').textContent = `x: ${scaleX(p.x)}, y: ${scaleY(p.y)}`;
+  if (!drawing) return;
+  ctx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+  const w = p.x - startX, h = p.y - startY;
+  const color = REGION_COLORS[state.regions.length] || '#fff';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5,3]);
+  ctx.strokeRect(startX, startY, w, h);
+  ctx.fillStyle = color + '22';
+  ctx.fillRect(startX, startY, w, h);
+}
+
+function onMouseUp(e) {
+  if (!drawing) return;
+  drawing = false;
+  ctx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+  const p = getRelXY(e);
+  const w = p.x - startX, h = p.y - startY;
+  if (Math.abs(w) < 10 || Math.abs(h) < 10) return;
+  const id = state.regions.length;
+  // Store in natural image pixels
+  state.regions.push({
+    id,
+    x: scaleX(Math.min(startX, p.x)),
+    y: scaleY(Math.min(startY, p.y)),
+    w: scaleX(Math.abs(w)),
+    h: scaleY(Math.abs(h)),
+  });
+  renderRegionRects();
+  renderRegionList();
+  updateOcrBtn();
+  updateNextStep();
+}
+
+function renderRegionRects() {
+  const overlay = document.getElementById('regionOverlay');
+  overlay.innerHTML = '';
+  state.regions.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'region-rect';
+    const color = REGION_COLORS[r.id] || '#fff';
+    div.style.borderColor = color;
+    div.style.background  = color + '18';
+    div.style.left   = unscaleX(r.x) + 'px';
+    div.style.top    = unscaleY(r.y) + 'px';
+    div.style.width  = unscaleX(r.w) + 'px';
+    div.style.height = unscaleY(r.h) + 'px';
+    const lbl = document.createElement('div');
+    lbl.className = 'r-label';
+    lbl.style.background = color;
+    lbl.textContent = `エリア ${r.id+1}`;
+    div.appendChild(lbl);
+    overlay.appendChild(div);
+  });
+}
+
+function renderRegionList() {
+  const list = document.getElementById('regionList');
+  document.getElementById('regionCount').textContent = `${state.regions.length}/${MAX_REGIONS}`;
+  if (state.regions.length === 0) {
+    list.innerHTML = '<p style="font-size:11px;color:var(--muted)">画像上で長方形を描画してエリアを追加</p>';
+    return;
+  }
+  list.innerHTML = '';
+  state.regions.forEach(r => {
+    const ocr = state.ocrRegions.find(o => o.id === r.id);
+    const item = document.createElement('div');
+    item.className = 'region-item';
+    const color = REGION_COLORS[r.id];
+    item.innerHTML = `
+      <div class="region-dot" style="background:${color}"></div>
+      <div style="flex:1;min-width:0">
+        <div class="region-label" style="color:${color}">エリア ${r.id+1}</div>
+        <div class="region-preview-text">${ocr ? ocr.text : `${r.w}×${r.h}px`}</div>
+      </div>
+      <button class="region-del" onclick="deleteRegion(${r.id})">✕</button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function deleteRegion(id) {
+  state.regions = state.regions.filter(r => r.id !== id).map((r,i) => ({...r, id:i}));
+  state.ocrRegions = state.ocrRegions.filter(o => o.id !== id).map((o,i) => ({...o, id:i}));
+  renderRegionRects();
+  renderRegionList();
+  updateOcrBtn();
+}
+
+function updateOcrBtn() {
+  const btn = document.getElementById('ocrBtn');
+  btn.disabled = !(state.refImagePath && state.regions.length > 0);
+  // OCR済みで翻訳ボタンが表示中なら翻訳ボタンも制御
+  const trBtn = document.getElementById('translateBtn');
+  if (trBtn.style.display !== 'none') {
+    trBtn.disabled = state.ocrRegions.length === 0;
+  }
+}
+
+// ============================================================
+// Step A: OCR 読み取り
+// ============================================================
+document.getElementById('ocrBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('ocrBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 読み取り中...';
+  setStatus('OCR実行中...', 'amber');
+
+  try {
+    const ocrRes = await fetch('/analyse-region', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        imagePath:      state.refImagePath,
+        regions:        state.regions,
+        engine:         state.ocrEngine,
+        lang:           state.ocrLang,
+        gpt_correction: state.gptCorrection,
+        gpt_model:      state.gptModel,
+      })
+    });
+    const ocrData = await ocrRes.json();
+    if (ocrData.status !== 'success') throw new Error(ocrData.message);
+    if (ocrData.lang_warning) {
+      setStatus('⚠️ ' + ocrData.lang_warning, 'red');
+      await new Promise(r => setTimeout(r, 200)); // UIに反映させる
+    }
+    state.ocrRegions = ocrData.regions;
+    renderRegionList();
+    renderOcrEditPanel(ocrData.gpt_correction);
+
+    const usedEngine = ocrData.engine || state.ocrEngine;
+    const ocrEngineLabel = usedEngine === 'google' ? '☁️ Google Vision'
+                         : usedEngine === 'easyocr' ? '🤖 EasyOCR'
+                         : '🔤 Tesseract';
+    const gptLabel = ocrData.gpt_correction ? ' + 🤖 GPT補正済み' : '';
+    setStatus(`OCR完了 (${ocrEngineLabel}${gptLabel}) — テキストを確認してください`, 'amber');
+    document.getElementById('actionHint').textContent = 'テキストを確認・修正後に翻訳開始';
+
+    // 翻訳ボタンを表示
+    const trBtn = document.getElementById('translateBtn');
+    trBtn.style.display = '';
+    trBtn.disabled = false;
+    updateNextStep();
+
+  } catch(e) {
+    alert('OCRエラー: ' + e.message);
+    setStatus('OCRエラー', 'red');
+  }
+  btn.disabled = false;
+  btn.textContent = '📖 読み取り';
+});
+
+// ============================================================
+// OCR確認パネル描画
+// ============================================================
+function renderOcrEditPanel(gptCorrected) {
+  const panel = document.getElementById('ocrResultPanel');
+  const list  = document.getElementById('ocrEditList');
+  panel.style.display = '';
+  list.innerHTML = '';
+
+  state.ocrRegions.forEach((ocr, i) => {
+    const color = REGION_COLORS[ocr.id] || '#fff';
+    const item  = document.createElement('div');
+    item.className = 'ocr-edit-item';
+    item.innerHTML = `
+      <div class="ocr-edit-label">
+        <span class="r-dot" style="background:${color}"></span>
+        <span style="color:${color}">エリア ${ocr.id + 1}</span>
+        ${gptCorrected ? '<span class="gpt-badge">🤖 GPT補正</span>' : ''}
+      </div>
+      <textarea class="ocr-edit-textarea" id="ocrEdit_${ocr.id}"
+        oninput="updateOcrText(${ocr.id}, this.value)">${escHtml(ocr.text)}</textarea>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function updateOcrText(id, val) {
+  const ocr = state.ocrRegions.find(o => o.id === id);
+  if (ocr) {
+    ocr.text = val;
+    // サイドバーのプレビューテキストも同期
+    renderRegionList();
+  }
+}
+
+// ============================================================
+// Step B: 翻訳開始
+// ============================================================
+document.getElementById('translateBtn').addEventListener('click', async () => {
+  const btn   = document.getElementById('translateBtn');
+  const ocrBtn = document.getElementById('ocrBtn');
+  btn.disabled  = true;
+  ocrBtn.disabled = true;
+  btn.textContent = '⏳ 翻訳中...';
+  const trEngineLabel = state.translateEngine === 'google_api' ? '☁️ Google API' : '🆓 googletrans';
+  setStatus(`翻訳中 (${state.selectedLanguages.length}言語 / ${trEngineLabel})...`, 'amber');
+
+  try {
+    // ocrRegions に regions の座標を合成
+    const regionsForTranslate = state.ocrRegions.map(o => ({
+      ...o,
+      ...state.regions.find(r => r.id === o.id)
+    }));
+
+    const trRes = await fetch('/translate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        regions:      regionsForTranslate,
+        target_langs: state.selectedLanguages,
+        engine:       state.translateEngine,
+      })
+    });
+    const trData = await trRes.json();
+    if (trData.status !== 'success') throw new Error(trData.message);
+    state.translations = trData.translations;
+
+    setStatus('翻訳完了 → Step 2へ', 'green');
+    document.getElementById('tab1').classList.add('done');
+    document.getElementById('tab1').classList.remove('active');
+    goPage(2);
+    updateNextStep();
+
+  } catch(e) {
+    alert('翻訳エラー: ' + e.message);
+    setStatus('翻訳エラー', 'red');
+  }
+  btn.disabled  = false;
+  ocrBtn.disabled = false;
+  btn.textContent = '🌐 翻訳開始';
+});
+
+function setStatus(msg, type) {
+  const chip = document.getElementById('statusChip');
+  chip.textContent = msg;
+  chip.className = 'chip chip-' + type;
+}
+
+// ============================================================
+// PAGE 2: Lang list + Preview + Editor
+// ============================================================
+function renderLangList() {
+  const panel = document.getElementById('langListPanel');
+  panel.innerHTML = '';
+  state.selectedLanguages.forEach(lang => {
+    const hasData = state.translations[lang] && state.translations[lang].length > 0;
+    const item = document.createElement('div');
+    item.className = 'lang-list-item' + (lang === state.activeLang ? ' active' : '');
+    item.innerHTML = `
+      <div class="lang-flag">${lang}</div>
+      <div class="lang-name">${LANG_LABELS[lang] || lang}</div>
+      <div class="lang-status ${hasData ? 'ok' : ''}"></div>
+    `;
+    item.onclick = () => selectLang(lang);
+    panel.appendChild(item);
+  });
+
+  if (!state.activeLang && state.selectedLanguages.length > 0) selectLang(state.selectedLanguages[0]);
+}
+
+function selectLang(lang) {
+  state.activeLang = lang;
+  document.querySelectorAll('.lang-list-item').forEach(el => {
+    el.classList.toggle('active', el.querySelector('.lang-flag').textContent === lang);
+  });
+  renderPreview(lang);
+  renderEditor(lang);
+}
+
+function renderPreview(lang) {
+  const wrap    = document.getElementById('previewWrap');
+  const noMsg   = document.getElementById('noPreviewMsg');
+  const overlay = document.getElementById('previewOverlay');
+  const img     = document.getElementById('previewImg');
+
+  if (!state.tplImageDataUrl) { noMsg.style.display='block'; wrap.style.display='none'; return; }
+
+  noMsg.style.display = 'none';
+  wrap.style.display  = 'inline-block';
+
+  img.onload = () => {
+    overlay.innerHTML = '';
+    const dw = img.offsetWidth, dh = img.offsetHeight;
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    const regions = state.translations[lang] || [];
+    regions.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'prev-region-box';
+      const color = REGION_COLORS[r.id] || '#fff';
+      div.style.borderColor = color;
+      div.style.background  = color + '30';
+      div.style.color       = r.color || '#fff';
+      div.style.left   = (r.x / nw * dw) + 'px';
+      div.style.top    = (r.y / nh * dh) + 'px';
+      div.style.width  = (r.w / nw * dw) + 'px';
+      div.style.height = (r.h / nh * dh) + 'px';
+      const approxFontPx = r.fontSize / (nh / dh);
+      div.style.fontSize = Math.max(8, approxFontPx * 0.8) + 'px';
+      div.textContent = r.text;
+      overlay.appendChild(div);
+    });
+  };
+  img.src = state.tplImageDataUrl;
+  if (img.complete && img.naturalWidth > 0) img.onload();
+}
+
+function renderEditor(lang) {
+  const panel  = document.getElementById('editorPanel');
+  const regions = state.translations[lang];
+  if (!regions || regions.length === 0) {
+    panel.innerHTML = '<p style="color:var(--muted);font-size:12px">この언語のデータがありません</p>';
+    return;
+  }
+
+  let html = `<h3>${lang} — ${LANG_LABELS[lang]||''}</h3>`;
+  regions.forEach((r, ri) => {
+    const color = REGION_COLORS[r.id] || '#fff';
+    html += `
+    <div style="border:1px solid ${color}33;border-radius:8px;padding:10px;margin-bottom:12px">
+      <div style="color:${color};font-size:10px;font-weight:700;text-transform:uppercase;margin-bottom:8px">
+        エリア ${r.id+1}
+      </div>
+      <div class="field-group">
+        <label>テキスト</label>
+        <textarea rows="2" id="r${ri}_text" onchange="updateRegion('${lang}',${ri},'text',this.value)">${escHtml(r.text)}</textarea>
+      </div>
+      <div class="field-group">
+        <label>フォント</label>
+        <select id="r${ri}_font" onchange="updateRegion('${lang}',${ri},'font',this.value)">
+          ${buildFontOptions(r.font)}
+        </select>
+      </div>
+      <div class="field-row" style="gap:8px;margin-bottom:8px">
+        <div class="field-group" style="flex:1">
+          <label>サイズ</label>
+          <input type="number" id="r${ri}_size" value="${r.fontSize||36}" min="6" max="300"
+            onchange="updateRegion('${lang}',${ri},'fontSize',+this.value)">
+        </div>
+        <div class="field-group" style="flex:1">
+          <label>カラー</label>
+          <input type="color" id="r${ri}_color" value="${r.color||'#ffffff'}"
+            oninput="updateRegion('${lang}',${ri},'color',this.value)">
+        </div>
+      </div>
+      <div class="toggle-row">
+        <input type="checkbox" id="r${ri}_outline" ${r.outline?'checked':''}
+          onchange="updateRegion('${lang}',${ri},'outline',this.checked)">
+        <label for="r${ri}_outline">縁取り</label>
+        <input type="color" value="${r.outlineColor||'#000000'}"
+          oninput="updateRegion('${lang}',${ri},'outlineColor',this.value)">
+      </div>
+      <div class="toggle-row">
+        <input type="checkbox" id="r${ri}_shadow" ${r.shadow?'checked':''}
+          onchange="updateRegion('${lang}',${ri},'shadow',this.checked)">
+        <label for="r${ri}_shadow">シャドウ</label>
+        <input type="color" value="${r.shadowColor||'#000000'}"
+          oninput="updateRegion('${lang}',${ri},'shadowColor',this.value)">
+      </div>
+      <div class="toggle-row">
+        <input type="checkbox" id="r${ri}_glow" ${r.glow?'checked':''}
+          onchange="updateRegion('${lang}',${ri},'glow',this.checked)">
+        <label for="r${ri}_glow">グロー</label>
+        <input type="color" value="${r.glowColor||'#ffffff'}"
+          oninput="updateRegion('${lang}',${ri},'glowColor',this.value)">
+      </div>
+    </div>`;
+  });
+  panel.innerHTML = html;
+}
+
+function buildFontOptions(selected) {
+  const defaults = ['ariblk.ttf','arial.ttf','NotoSansArabic-VariableFont_wdth,wght.ttf',
+    'NotoSansBengali-VariableFont_wdth,wght.ttf','nirmala.ttc','Khmer-Regular.ttf',
+    'malgunbd.ttf','NotoSansMyanmar-SemiBold.ttf','LeelaUIb.ttf','Montserrat-SemiBold.ttf','msyh.ttc'];
+  const all = [...new Set([...defaults, ...state.availableFonts])];
+  return all.map(f => `<option value="${escHtml(f)}" ${f===selected?'selected':''}>${f}</option>`).join('');
+}
+
+function updateRegion(lang, ri, key, val) {
+  if (state.translations[lang] && state.translations[lang][ri]) {
+    state.translations[lang][ri][key] = val;
+    // re-render preview
+    renderPreview(lang);
+  }
+}
+
+function applyAllDefaults() {
+  // For each language that exists, ensure font is set to default
+  state.selectedLanguages.forEach(lang => {
+    const regions = state.translations[lang];
+    if (!regions) return;
+    regions.forEach(r => {
+      if (!r.font) r.font = LANG_DEFAULT_FONTS[lang] || 'ariblk.ttf';
+    });
+  });
+  alert('デフォルトフォントを全言語に適用しました');
+}
+
+// ============================================================
+// PAGE 3: Generate
+// ============================================================
+function renderGenPage() {
+  const ready = state.selectedLanguages.filter(l => state.translations[l] && state.translations[l].length > 0);
+  document.getElementById('langReadyCount').textContent = `${ready.length} 言語 準備完了`;
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = ready.length === 0 || !state.tplImagePath;
+}
+
+document.getElementById('generateBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 生成中...';
+  logAppend('生成開始...');
+  document.getElementById('resultGrid').innerHTML = '';
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('progressLabel').textContent = '0 / 0';
+  document.getElementById('downloadPanel').style.display = 'none';
+  state.generatedFiles = [];
+
+  try {
+    const res = await fetch('/generate-all', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        templatePath: state.tplImagePath,
+        translations: state.translations
+      })
+    });
+    const data = await res.json();
+    if (data.status === 'success') {
+      logAppend(data.log || '完了');
+      renderResults(data.results || []);
+      document.getElementById('tab3').classList.add('done');
+      updateNextStep();
+    } else {
+      logAppend('[ERROR] ' + data.message);
+    }
+  } catch(e) { logAppend('[ERROR] ' + e.message); }
+
+  btn.disabled = false;
+  btn.textContent = '⚡ 全言語のサムネイルを一括生成';
+});
+
+function renderResults(results) {
+  const grid  = document.getElementById('resultGrid');
+  const bar   = document.getElementById('progressBar');
+  const label = document.getElementById('progressLabel');
+  let ok = 0;
+  results.forEach(r => {
+    const tag = document.createElement('div');
+    tag.className = 'result-tag ' + (r.success ? 'ok' : 'fail');
+    tag.textContent = r.lang;
+    if (!r.success) tag.title = r.error || '';
+    grid.appendChild(tag);
+    if (r.success) ok++;
+  });
+  const total = results.length;
+  bar.style.width   = total ? `${(ok/total)*100}%` : '0%';
+  label.textContent = `${ok} / ${total}`;
+
+  // ダウンロードパネルを表示
+  if (ok > 0) {
+    // 成功ファイル名を state に保存
+    state.generatedFiles = results
+      .filter(r => r.success && r.path)
+      .map(r => r.path.split('/').pop());
+    document.getElementById('downloadPanel').style.display = 'block';
+    document.getElementById('downloadFileCount').textContent =
+      `${state.generatedFiles.length} ファイル`;
+  }
+}
+
+function downloadAllZip() {
+  _triggerZipDownload(state.generatedFiles || []);
+}
+
+function downloadSuccessZip() {
+  _triggerZipDownload(state.generatedFiles || []);
+}
+
+function _triggerZipDownload(files) {
+  const btn = document.getElementById('downloadZipBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 準備中...';
+
+  fetch('/download-zip', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ files })
+  })
+  .then(res => {
+    if (!res.ok) return res.json().then(d => { throw new Error(d.message || 'エラー'); });
+    return res.blob();
+  })
+  .then(blob => {
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement('a');
+    a.href     = url;
+    a.download = 'thumbnails.zip';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  })
+  .catch(e => { logAppend('[ERROR] ZIP download: ' + e.message); })
+  .finally(() => {
+    btn.disabled = false;
+    btn.textContent = '⬇️ 全画像をZIPでダウンロード';
+  });
+}
+
+function logAppend(msg) {
+  const el = document.getElementById('logArea');
+  el.textContent += '\n' + msg;
+  el.scrollTop = el.scrollHeight;
+}
+
+// ============================================================
+// Helpers
+// ============================================================
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Fetch available fonts on init
+(async () => {
+  try {
+    const r = await fetch('/get-fonts');
+    const d = await r.json();
+    if (d.fonts) state.availableFonts = d.fonts;
+  } catch(e){}
+})();
+
+// Initialize next-step highlights
+updateNextStep();
+</script>
+</body>
+</html>

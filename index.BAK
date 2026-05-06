@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>サムネイルテキスト配置</title>
+    <style>
+        .image-container {
+            position: relative;
+            width: 500px;
+            height: 300px;
+        }
+        .draggable-text {
+            position: absolute;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="image-container">
+        <!-- 画像のファイル名をtemplate.jpgに変更 -->
+	<img src="{{ url_for('static', filename='images/template.jpg') }}" alt="Template" width="500" height="300">
+        <div class="draggable-text" style="left: 50px; top: 50px;" id="text1" draggable="true">サンプルテキスト</div>
+    </div>
+
+    <button id="generateButton">サムネイル生成</button>
+
+    <script>
+        const textElement = document.getElementById('text1');
+        let positions = [];
+
+        textElement.addEventListener('dragstart', (e) => {
+            const rect = textElement.getBoundingClientRect();
+            e.dataTransfer.setData('text/plain', JSON.stringify({x: rect.left, y: rect.top}));
+        });
+
+        textElement.addEventListener('dragend', (e) => {
+            const newX = e.pageX - 50;  // 画像のオフセット調整
+            const newY = e.pageY - 50;  // 画像のオフセット調整
+            textElement.style.left = `${newX}px`;
+            textElement.style.top = `${newY}px`;
+
+            // 位置情報を保存
+            positions = [{x: newX, y: newY}];
+        });
+
+        // サムネイル生成ボタンがクリックされたとき
+        document.getElementById('generateButton').addEventListener('click', () => {
+            // サーバーに位置情報を送信
+            fetch('/update-text', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ positions })
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+                console.log(data.image_path);
+            })
+            .catch(error => console.error('Error:', error));
+        });
+    </script>
+</body>
+</html>
