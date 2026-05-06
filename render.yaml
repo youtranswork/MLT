@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: mlt
+    runtime: python
+    buildCommand: |
+      apt-get install -y tesseract-ocr tesseract-ocr-jpn tesseract-ocr-eng
+      pip install -r requirements.txt
+    startCommand: gunicorn app:app
