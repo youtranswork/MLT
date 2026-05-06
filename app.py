@@ -225,7 +225,7 @@ def upload_reference():
     ext = Path(f.filename).suffix.lower()
     if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
         return jsonify({"status": "error", "message": "JPG/PNG/WEBPのみ対応"}), 400
-    save_path = os.path.join(UPLOAD_FOLDER, "reference" + ext)
+    save_path = os.path.abspath(os.path.join(UPLOAD_FOLDER, "reference" + ext))
     f.save(save_path)
     # Return as base64 data URL for display
     with open(save_path, "rb") as fp:
@@ -244,7 +244,7 @@ def upload_template():
     ext = Path(f.filename).suffix.lower()
     if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
         return jsonify({"status": "error", "message": "JPG/PNG/WEBPのみ対応"}), 400
-    save_path = TEMPLATE_PATH.rsplit('.', 1)[0] + ext
+    save_path = os.path.abspath(TEMPLATE_PATH.rsplit('.', 1)[0] + ext)
     f.save(save_path)
     # update TEMPLATE_PATH used by generator
     TEMPLATE_PATH = save_path

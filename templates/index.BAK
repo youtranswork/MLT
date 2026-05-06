@@ -818,6 +818,19 @@ input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:po
       <div id="logArea">待機中...</div>
     </div>
 
+    <div class="panel" id="downloadPanel" style="display:none">
+      <div class="sec-title">ダウンロード</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <button class="btn btn-green" id="downloadZipBtn" onclick="downloadAllZip()">
+          ⬇️ 全画像をZIPでダウンロード
+        </button>
+        <button class="btn btn-secondary btn-sm" id="downloadSuccessOnlyBtn" onclick="downloadSuccessZip()">
+          ✅ 成功分のみ
+        </button>
+        <span id="downloadFileCount" style="font-size:11px;color:var(--muted);margin-left:auto;font-family:var(--mono)"></span>
+      </div>
+    </div>
+
   </div>
 </div><!-- /page3 -->
 
@@ -892,6 +905,7 @@ let state = {
   ocrLang:   'eng',        // 'eng' | 'jpn' | 'jpn+eng'
   gptCorrection: true,     // OCR後GPT補正 ON/OFF
   gptModel: 'gpt-4o-mini', // 使用するGPTモデル
+  generatedFiles: [],      // 生成成功したファイル名リスト
 };
 
 // Display scale: canvasImg natural size vs rendered size
@@ -1757,6 +1771,8 @@ document.getElementById('generateBtn').addEventListener('click', async () => {
   document.getElementById('resultGrid').innerHTML = '';
   document.getElementById('progressBar').style.width = '0%';
   document.getElementById('progressLabel').textContent = '0 / 0';
+  document.getElementById('downloadPanel').style.display = 'none';
+  state.generatedFiles = [];
 
   try {
     const res = await fetch('/generate-all', {
@@ -1797,6 +1813,56 @@ function renderResults(results) {
   const total = results.length;
   bar.style.width   = total ? `${(ok/total)*100}%` : '0%';
   label.textContent = `${ok} / ${total}`;
+
+  // ダウンロードパネルを表示
+  if (ok > 0) {
+    // 成功ファイル名を state に保存
+    state.generatedFiles = results
+      .filter(r => r.success && r.path)
+      .map(r => r.path.split('/').pop());
+    document.getElementById('downloadPanel').style.display = 'block';
+    document.getElementById('downloadFileCount').textContent =
+      `${state.generatedFiles.length} ファイル`;
+  }
+}
+
+function downloadAllZip() {
+  _triggerZipDownload(state.generatedFiles || []);
+}
+
+function downloadSuccessZip() {
+  _triggerZipDownload(state.generatedFiles || []);
+}
+
+function _triggerZipDownload(files) {
+  const btn = document.getElementById('downloadZipBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 準備中...';
+
+  fetch('/download-zip', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ files })
+  })
+  .then(res => {
+    if (!res.ok) return res.json().then(d => { throw new Error(d.message || 'エラー'); });
+    return res.blob();
+  })
+  .then(blob => {
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement('a');
+    a.href     = url;
+    a.download = 'thumbnails.zip';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  })
+  .catch(e => { logAppend('[ERROR] ZIP download: ' + e.message); })
+  .finally(() => {
+    btn.disabled = false;
+    btn.textContent = '⬇️ 全画像をZIPでダウンロード';
+  });
 }
 
 function logAppend(msg) {

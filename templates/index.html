@@ -1474,6 +1474,18 @@ document.getElementById('ocrBtn').addEventListener('click', async () => {
         gpt_model:      state.gptModel,
       })
     });
+
+    // レスポンスが JSON かどうかを Content-Type で確認
+    const contentType = ocrRes.headers.get('Content-Type') || '';
+    if (!contentType.includes('application/json')) {
+      const text = await ocrRes.text();
+      throw new Error(
+        `サーバーが JSON ではなく ${ocrRes.status} を返しました。\n` +
+        `imagePath: "${state.refImagePath}"\n` +
+        `詳細: ${text.slice(0, 200)}`
+      );
+    }
+
     const ocrData = await ocrRes.json();
     if (ocrData.status !== 'success') throw new Error(ocrData.message);
     if (ocrData.lang_warning) {
